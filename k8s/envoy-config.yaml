@@ -1,0 +1,86 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: envoy-config
+  namespace: envoy-lab
+data:
+  envoy.yaml: |
+    static_resources:
+      listeners:
+      - name: listener_0
+        address:
+          socket_address:
+            address: 0.0.0.0
+            port_value: 8080
+        filter_chains:
+        - filters:
+          - name: envoy.filters.network.http_connection_manager
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+              stat_prefix: ingress_http
+              route_config:
+                name: local_route
+                virtual_hosts:
+                - name: backend
+                  domains: ["*"]
+                  routes:
+                  - match:
+                      prefix: "/"
+                    route:
+                      weighted_clusters:
+                        clusters:
+                          - name: service-v1
+                            weight: 80
+                          - name: service-v2
+                            weight: 20
+                      retry_policy:
+                        retry_on: "5xx"
+                        num_retries: 2
+                        per_try_timeout: 2s
+              http_filters:
+              - name: envoy.filters.http.fault
+                typed_config:
+                  "@type": type.googleapis.com/envoy.extensions.filters.http.fault.v3.HTTPFault
+                  delay:
+                    fixed_delay: 0.1s
+                    percentage:
+                      numerator: 10
+              - name: envoy.filters.http.router
+                typed_config:
+                  "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+      clusters:
+      - name: service-v1
+        connect_timeout: 0.25s
+        type: STRICT_DNS
+        lb_policy: ROUND_ROBIN
+        circuit_breakers:
+          thresholds:
+            - max_connections: 100
+              max_pending_requests: 50
+        load_assignment:
+          cluster_name: service-v1
+          endpoints:
+          - lb_endpoints:
+            - endpoint:
+                address:
+                  socket_address:
+                    address: service-v1
+                    port_value: 80
+      - name: service-v2
+        connect_timeout: 0.25s
+        type: STRICT_DNS
+        lb_policy: ROUND_ROBIN
+        circuit_breakers:
+          thresholds:
+            - max_connections: 50
+              max_pending_requests: 20
+        load_assignment:
+          cluster_name: service-v2
+          endpoints:
+          - lb_endpoints:
+            - endpoint:
+                address:
+                  socket_address:
+                    address: service-v2
+                    port_value: 80
+
