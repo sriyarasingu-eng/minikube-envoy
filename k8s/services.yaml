@@ -1,0 +1,89 @@
+i# Deploy Service V1 and Service V2
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: service-v1
+  namespace: envoy-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: service-v1
+  template:
+    metadata:
+      labels:
+        app: service-v1
+    spec:
+      containers:
+        - name: nginx
+          image: nginx
+          ports:
+            - containerPort: 80
+          env:
+            - name: VERSION
+              value: "v1"
+          volumeMounts:
+            - name: html
+              mountPath: /usr/share/nginx/html/index.html
+              subPath: index.html
+      volumes:
+        - name: html
+          configMap:
+            name: service-v1-html
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: service-v1
+  namespace: envoy-lab
+spec:
+  selector:
+    app: service-v1
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: service-v2
+  namespace: envoy-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: service-v2
+  template:
+    metadata:
+      labels:
+        app: service-v2
+    spec:
+      containers:
+        - name: nginx
+          image: nginx
+          ports:
+            - containerPort: 80
+          env:
+            - name: VERSION
+              value: "v2"
+          volumeMounts:
+            - name: html
+              mountPath: /usr/share/nginx/html/index.html
+              subPath: index.html
+      volumes:
+        - name: html
+          configMap:
+            name: service-v2-html
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: service-v2
+  namespace: envoy-lab
+spec:
+  selector:
+    app: service-v2
+  ports:
+    - port: 80
+      targetPort: 80
+
